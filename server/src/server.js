@@ -1,6 +1,9 @@
 import http from "node:http";
 import { env } from "./config/env.js";
+import { closeDbPool } from "./config/db.js";
+import { logger } from "./core/logger.js";
 import { createApp } from "./app.js";
+import { registerGracefulShutdown } from "./core/lifecycle/graceful-shutdown.js";
 
 const app = createApp();
 const server = http.createServer(app);
@@ -16,12 +19,15 @@ server.on("error", (error) => {
   }
 
   if (error.code === "EACCES") {
-    console.error(`Port ${env.PORT} requires elevated privileges`);
+    logger.fatal({ port: env.PORT }, "Port requires elevated privileges");
     process.exit(1);
   }
 
   if (error.code === "EADDRINUSE") {
-    console.error(`Port ${env.PORT} is already in use by another process`);
+    logger.fatal(
+      { port: env.PORT },
+      "Port is already in use by another process",
+    );
     process.exit(1);
   }
 
@@ -29,7 +35,7 @@ server.on("error", (error) => {
 });
 
 server.on("clientError", (err, socket) => {
-  console.warn(`Malformed client HTTP request (${err.code})`);
+  logger.warn({ errCode: err.code }, "Malformed client HTTP request");
   if (socket.writable && !socket.destroyed) {
     socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
   } else {
@@ -37,9 +43,25 @@ server.on("clientError", (err, socket) => {
   }
 });
 
+const { shutdown } = registerGracefulShutdown(server, [closeDbPool]);
+
+process.on("unhandledRejection", (reason) => {
+  logger.fatal(
+    { err: reason },
+    "Unhandled Promise Rejection, initiating shutdown",
+  );
+  shutdown("UNHANDLED_REJECTION");
+});
+
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught Exception, initiating shutdown");
+  shutdown("UNCAUGHT_EXCEPTION");
+});
+
 server.listen(env.PORT, env.HOST, () => {
-  console.log(
-    `Cadence API listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`,
+  logger.info(
+    { host: env.HOST, port: env.PORT, env: env.NODE_ENV, pid: process.pid },
+    "Cadence API listening",
   );
 });
 

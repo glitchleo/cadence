@@ -1,3 +1,4 @@
+import express from "express";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -28,11 +29,12 @@ describe("Core Middleware Pipeline (src/app.js)", () => {
   let healthyUrl;
 
   before(async () => {
-    const app = createApp();
-    app.post("/api/v1/echo", (req, res) => {
+    const router = express.Router();
+    router.post("/echo", (req, res) => {
       res.status(200).json({ received: req.body, requestId: req.id });
     });
 
+    const app = createApp({ router });
     const started = await startTestServer(app);
     healthyServer = started.server;
     healthyUrl = started.baseUrl;

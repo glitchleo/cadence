@@ -1,7 +1,22 @@
 import { checkDbHealth } from "../../config/db.js";
+import { isServerShuttingDown } from "../lifecycle/graceful-shutdown.js";
 
 export function createHealthHandler(dbHealthCheck = checkDbHealth) {
   return async function healthCheckHandler(req, res) {
+    if (isServerShuttingDown()) {
+      return res.status(503).json({
+        success: false,
+        error: {
+          code: "SERVER_SHUTTING_DOWN",
+          message: "Server is shutting down",
+        },
+        meta: {
+          timestamp: new Date().toISOString(),
+          requestId: req.id ?? null,
+        },
+      });
+    }
+
     try {
       const db = await dbHealthCheck();
 
