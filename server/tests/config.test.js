@@ -7,7 +7,19 @@ describe("Environment Validation (config/env.js)", () => {
   const validBase = {
     DATABASE_URL:
       "postgresql://cadence:cadence_dev_pass@localhost:5432/cadence_dev",
+    JWT_ACCESS_SECRET: "test-only-jwt-secret-with-more-than-32-characters",
   };
+
+  it("rejects JWT_ACCESS_SECRET shorter than 32 characters and applies auth defaults", () => {
+    const valid = parseEnv(validBase);
+    assert.equal(valid.ok, true);
+    assert.equal(valid.data.JWT_ACCESS_TTL_SECONDS, 604_800);
+    assert.equal(valid.data.AUTH_COOKIE_NAME, "cadence_session");
+
+    const weak = parseEnv({ ...validBase, JWT_ACCESS_SECRET: "too-short" });
+    assert.equal(weak.ok, false);
+    assert.match(weak.errorMessage, /JWT_ACCESS_SECRET/);
+  });
 
   it("applies safe defaults when optional variables are omitted", () => {
     const result = parseEnv(validBase);

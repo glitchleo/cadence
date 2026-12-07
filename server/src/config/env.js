@@ -54,6 +54,31 @@ export const envSchema = z.object({
     .int()
     .positive("SHUTDOWN_TIMEOUT_MS must be a positive number")
     .default(15000),
+
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(
+      32,
+      "JWT_ACCESS_SECRET must be at least 32 characters (256-bit minimum)",
+    ),
+
+  JWT_ACCESS_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(300, "JWT_ACCESS_TTL_SECONDS must be at least 300 seconds (5 minutes)")
+    .max(
+      2_592_000,
+      "JWT_ACCESS_TTL_SECONDS must not exceed 2592000 seconds (30 days)",
+    )
+    .default(604_800),
+
+  AUTH_COOKIE_NAME: z
+    .string()
+    .regex(
+      /^[a-zA-Z0-9_-]{1,64}$/,
+      "AUTH_COOKIE_NAME must contain only letters, numbers, underscores, or hyphens",
+    )
+    .default("cadence_session"),
 });
 
 export function parseEnv(rawEnv = process.env) {

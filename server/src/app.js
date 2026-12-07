@@ -1,5 +1,6 @@
 import express from "express";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
 import { checkDbHealth } from "./config/db.js";
 import { requestIdTracer } from "./core/middleware/request-id.js";
@@ -32,6 +33,7 @@ export function createApp({
   app.use(helmet());
   app.use(corsMiddleware);
   app.use(express.json({ limit: env.BODY_LIMIT }));
+  app.use(cookieParser());
 
   app.use(responseEnvelopeMiddleware);
 
